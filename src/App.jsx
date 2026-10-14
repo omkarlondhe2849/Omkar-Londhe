@@ -1,4 +1,5 @@
 import React, { Suspense, useState, useRef, useEffect } from 'react';
+export const lenisRef = { current: null };
 import { Canvas } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 
@@ -53,6 +54,7 @@ export default function App() {
       lerp: 0.08,
       smoothWheel: true,
     });
+    lenisRef.current = lenis;
 
     function raf(time) {
       lenis.raf(time);
@@ -60,7 +62,10 @@ export default function App() {
     }
     requestAnimationFrame(raf);
 
-    return () => lenis.destroy();
+    return () => {
+      lenisRef.current = null;
+      lenis.destroy();
+    };
   }, []);
 
   return (

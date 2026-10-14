@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { motion, useMotionValue, useSpring, useMotionTemplate, useTransform, useInView } from 'framer-motion';
 import { profile, projects, skillCategories, experience, education, achievements, certifications, contact } from '../../data/portfolio';
+import { lenisRef } from '../../App';
 import './Overlay.css';
 
 /* ═══════════ ANIMATION VARIANTS ═══════════ */
@@ -151,7 +152,13 @@ export const Overlay = () => {
   }, [cursorX, cursorY]);
 
   const scrollToSection = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(el, { offset: -80, duration: 1.2, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const navItems = [
