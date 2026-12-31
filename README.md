@@ -1,16 +1,38 @@
-# React + Vite
+# Omkar Londhe — Portfolio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Personal developer portfolio showcasing projects, skills, education, experience, and certifications.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **UI & Build:** React 19, Vite 8
+- **Animation & Scroll:** Framer Motion 12, Lenis
+- **Background:** Lightweight custom Canvas 2D perspective wireframe (zero WebGL overhead, pauses when idle/hidden, respects `prefers-reduced-motion`)
+- **Styling:** Responsive CSS with WCAG AA contrast tokens and keyboard-accessible navigation
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Interactive project category filters (`All`, `Full-Stack`, `Cloud/DevOps`, `AI/ML`, `Game Dev`)
+- Accessible project detail modal (`Escape` close, focus trap, preview screenshots)
+- One-click copy buttons for email & phone with live toast confirmation
+- Mobile-friendly hamburger navigation with `Escape` / outside-click dismissal & scrollable landscape menu
+- Print stylesheet, reduced-motion support, and clean SEO/Open Graph metadata
 
-## Expanding the ESLint configuration
+## Local Development
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+npm install
+npm run dev
+```
+
+## Scripts
+
+- `npm run dev` — Start local Vite dev server
+- `npm run build` — Build production bundle into `dist/`
+- `npm run preview` — Preview production build locally
+- `npm run lint` — Run ESLint checks
+
+## Customization
+
+- Update personal info, projects, skills, experience, and links in `src/data/portfolio.js`.
+- To enable the **Resume** download button, place your PDF in `public/` and set `profile.resumeUrl` in `src/data/portfolio.js`.
+- To display certificate verification links, replace `link: null` with your credential URL in `certifications`.

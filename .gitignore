@@ -12,11 +12,21 @@ dist
 dist-ssr
 *.local
 
-# Editor directories and files
+# Env files
+.env
+.env.*
+!.env.example
+
+# Hosting & tooling
+.vercel
+coverage
+
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj

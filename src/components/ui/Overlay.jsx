@@ -1,459 +1,873 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { motion, useMotionValue, useSpring, useMotionTemplate, useTransform, useInView } from 'framer-motion';
-import { profile, projects, skillCategories, experience, education, achievements, certifications, contact } from '../../data/portfolio';
-import { lenisRef } from '../../App';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { LayoutGroup, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import {
+  profile,
+  projects,
+  projectCategories,
+  skillCategories,
+  experience,
+  education,
+  achievements,
+  certifications,
+  contact,
+} from '../../data/portfolio';
+import { prefersReducedMotion, scrollToSection } from '../../utils/lenisStore';
+import { MagneticHalo } from '../MagneticHalo';
+import { ProjectModal } from '../ProjectModal';
+import {
+  IconArrowRight,
+  IconArrowUp,
+  IconAward,
+  IconBriefcase,
+  IconCheck,
+  IconCloud,
+  IconCode,
+  IconCopy,
+  IconCpu,
+  IconExternal,
+  IconGamepad,
+  IconGitHub,
+  IconGraduation,
+  IconLayers,
+  IconLinkedIn,
+  IconMail,
+  IconPhone,
+  IconWrench,
+} from '../Icons';
 import './Overlay.css';
+
+/* ═══════════ STATIC CONSTANTS (no per-render allocations) ═══════════ */
+const NAV_ITEMS = [
+  { id: 'hero', label: 'Home' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'education', label: 'Education' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'certifications', label: 'Certifications' },
+  { id: 'contact', label: 'Contact' },
+];
+
+const CONTACT_ITEMS = [
+  {
+    id: 'email',
+    href: `mailto:${contact.email}`,
+    value: contact.email,
+    main: contact.email,
+    detail: 'Primary email',
+    icon: 'mail',
+    copyable: true,
+    ext: false,
+  },
+  {
+    id: 'college-email',
+    href: `mailto:${contact.collegeEmail}`,
+    value: contact.collegeEmail,
+    main: contact.collegeEmail,
+    detail: 'College email',
+    icon: 'graduation',
+    copyable: true,
+    ext: false,
+  },
+  {
+    id: 'phone',
+    href: `tel:${contact.phone.replace(/\s+/g, '')}`,
+    value: contact.phone,
+    main: contact.phone,
+    detail: 'Phone',
+    icon: 'phone',
+    copyable: true,
+    ext: false,
+  },
+  {
+    id: 'linkedin',
+    href: contact.linkedin,
+    main: 'LinkedIn Profile',
+    detail: 'Connect professionally',
+    icon: 'linkedin',
+    copyable: false,
+    ext: true,
+  },
+  {
+    id: 'github',
+    href: contact.github,
+    main: 'GitHub',
+    detail: 'Projects & source code',
+    icon: 'github',
+    copyable: false,
+    ext: true,
+  },
+];
+
+const SECTION_IDS = NAV_ITEMS.map((n) => n.id);
+const CURRENT_YEAR = new Date().getFullYear();
+
+const ICON_MAP = {
+  award: IconAward,
+  book: IconLayers,
+  briefcase: IconBriefcase,
+  cloud: IconCloud,
+  code: IconCode,
+  cpu: IconCpu,
+  gamepad: IconGamepad,
+  github: IconGitHub,
+  graduation: IconGraduation,
+  layers: IconLayers,
+  linkedin: IconLinkedIn,
+  mail: IconMail,
+  phone: IconPhone,
+  wrench: IconWrench,
+};
+
+const renderIcon = (key, props) => {
+  const Comp = ICON_MAP[key] || IconCode;
+  return <Comp {...props} />;
+};
 
 /* ═══════════ ANIMATION VARIANTS ═══════════ */
 const fadeUp = {
-  hidden: { opacity: 0, y: 50 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: [0.16, 1, 0.3, 1] } }
-};
-
-const fadeLeft = {
-  hidden: { opacity: 0, x: -60 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.7, ease: [0.16, 1, 0.3, 1] } }
-};
-
-const scaleIn = {
-  hidden: { opacity: 0, scale: 0.85 },
-  visible: { opacity: 1, scale: 1, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } }
+  hidden: { opacity: 0, y: 24 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
 };
 
 const stagger = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.1 } }
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.05 } },
 };
 
-const staggerFast = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.05, delayChildren: 0.05 } }
-};
+/* ═══════════ SECTION WRAPPER ═══════════ */
+const AnimatedSection = ({ children, id, headingId, className = '' }) => (
+  <motion.section
+    id={id}
+    aria-labelledby={headingId}
+    className={`portfolio-section ${className}`}
+    initial="hidden"
+    whileInView="visible"
+    viewport={{ once: true, amount: 'some', margin: '0px 0px -40px 0px' }}
+    variants={stagger}
+  >
+    {children}
+  </motion.section>
+);
 
-/* ═══════════ ANIMATED SECTION WRAPPER ═══════════ */
-const AnimatedSection = ({ children, id, className = '' }) => {
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: '-80px' });
-
-  return (
-    <motion.section
-      ref={ref}
-      id={id}
-      className={`portfolio-section ${className}`}
-      initial="hidden"
-      animate={isInView ? 'visible' : 'hidden'}
-      variants={stagger}
-    >
-      {children}
-    </motion.section>
-  );
-};
-
-/* ═══════════ SECTION HEADER ═══════════ */
-const SectionHeader = ({ label, title }) => (
+const SectionHeader = ({ label, title, id }) => (
   <div className="section-header">
     <motion.span variants={fadeUp} className="section-label">{label}</motion.span>
-    <motion.h2 variants={fadeUp} className="section-title">{title}</motion.h2>
+    <motion.h2 id={id} variants={fadeUp} className="section-title">{title}</motion.h2>
   </div>
 );
 
-/* ═══════════ INTERACTIVE 3D BENTO CARD ═══════════ */
-const SkillBentoCard = ({ cat, i }) => {
+/* ═══════════ SKILL ICON WITH FALLBACK ═══════════ */
+const SkillIcon = memo(({ icon, fallback }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!icon || failed) {
+    return (
+      <span className="sp-fallback" aria-hidden="true">
+        {fallback}
+      </span>
+    );
+  }
+
+  return (
+    <span className="sp-icon-badge" aria-hidden="true">
+      <img
+        src={icon}
+        alt=""
+        width={18}
+        height={18}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  );
+});
+SkillIcon.displayName = 'SkillIcon';
+
+/* ═══════════ INTERACTIVE BENTO CARD (no preserve-3d fight) ═══════════ */
+const SkillBentoCard = memo(({ cat, index }) => {
+  const rectRef = useRef(null);
+  const canTiltRef = useRef(false);
   const x = useMotionValue(0.5);
   const y = useMotionValue(0.5);
-  const mouseXSpring = useSpring(x, { stiffness: 300, damping: 30 });
-  const mouseYSpring = useSpring(y, { stiffness: 300, damping: 30 });
-  const rotateX = useTransform(mouseYSpring, [0, 1], ["6deg", "-6deg"]);
-  const rotateY = useTransform(mouseXSpring, [0, 1], ["-6deg", "6deg"]);
-  const background = useMotionTemplate`radial-gradient(circle at calc(${mouseXSpring} * 100%) calc(${mouseYSpring} * 100%), color-mix(in srgb, var(--cat-color) 20%, transparent) 0%, transparent 60%)`;
+  const mx = useSpring(x, { stiffness: 280, damping: 28 });
+  const my = useSpring(y, { stiffness: 280, damping: 28 });
+  const rotateX = useTransform(my, [0, 1], ['4deg', '-4deg']);
+  const rotateY = useTransform(mx, [0, 1], ['-4deg', '4deg']);
+  const spotlight = useMotionTemplate`radial-gradient(240px circle at calc(${mx} * 100%) calc(${my} * 100%), rgba(${cat.rgb}, 0.14) 0%, transparent 70%)`;
+
+  useEffect(() => {
+    canTiltRef.current =
+      !prefersReducedMotion() && (window.matchMedia?.('(pointer: fine)').matches ?? false);
+  }, []);
+
+  const handleEnter = (e) => {
+    if (!canTiltRef.current) return;
+    rectRef.current = e.currentTarget.getBoundingClientRect();
+  };
+
+  const handleMove = (e) => {
+    if (!canTiltRef.current) return;
+    const rect = rectRef.current || e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    x.set((e.clientX - rect.left) / rect.width);
+    y.set((e.clientY - rect.top) / rect.height);
+  };
+
+  const handleLeave = () => {
+    rectRef.current = null;
+    x.set(0.5);
+    y.set(0.5);
+  };
 
   return (
     <motion.div
       variants={fadeUp}
-      style={{ perspective: 1200 }}
-      className={`bento-wrapper bento-${i}`}
+      className={`bento-wrapper bento-${index}`}
+      onMouseEnter={handleEnter}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
     >
       <motion.div
         className="skill-group glass-panel"
-        style={{ '--cat-color': cat.color, rotateX, rotateY, transformStyle: "preserve-3d" }}
-        onMouseMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          x.set((e.clientX - rect.left) / rect.width);
-          y.set((e.clientY - rect.top) / rect.height);
-        }}
-        onMouseLeave={() => { x.set(0.5); y.set(0.5); }}
+        style={{ '--cat-color': cat.color, '--cat-rgb': cat.rgb, rotateX, rotateY }}
       >
-        <motion.div className="bento-spotlight" style={{ background }} />
-        <div className="bento-content" style={{ transform: "translateZ(20px)", position: 'relative', zIndex: 2 }}>
+        <motion.div className="bento-spotlight" style={{ background: spotlight }} aria-hidden="true" />
+        <div className="bento-content">
           <div className="skill-group-header">
-            <span className="sg-icon" style={{ transform: "translateZ(15px)" }}>{cat.icon}</span>
-            <span className="sg-name" style={{ transform: "translateZ(10px)" }}>{cat.category}</span>
+            <span className="sg-icon" aria-hidden="true">{renderIcon(cat.icon, { width: 20, height: 20 })}</span>
+            <h3 className="sg-name">{cat.category}</h3>
           </div>
-          <motion.div className="skill-pills" variants={staggerFast}>
+          <ul className="skill-pills">
             {cat.skills.map((skill) => (
-              <motion.div key={skill.name} className="skill-pill" variants={scaleIn} style={{ transform: "translateZ(10px)" }}>
-                <span className="sp-icon" style={{ display: 'flex', alignItems: 'center' }}>
-                  {skill.icon.startsWith('http') ? <img src={skill.icon} alt={skill.name} style={{ width: 22, height: 22, objectFit: 'contain' }} /> : <span style={{ fontSize: 18 }}>{skill.icon}</span>}
-                </span>
+              <li key={skill.name} className="skill-pill">
+                <SkillIcon icon={skill.icon} fallback={skill.fallback} />
                 <span className="sp-name">{skill.name}</span>
-              </motion.div>
+              </li>
             ))}
-          </motion.div>
+          </ul>
         </div>
       </motion.div>
     </motion.div>
   );
-};
+});
+SkillBentoCard.displayName = 'SkillBentoCard';
 
 /* ═══════════ MAIN OVERLAY ═══════════ */
 export const Overlay = () => {
   const [activeSection, setActiveSection] = useState('hero');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [isDesktopNav, setIsDesktopNav] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 901px)').matches : true
+  );
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [activeProject, setActiveProject] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
+  const [toast, setToast] = useState('');
 
-  // Magnetic Cursor
-  const cursorX = useMotionValue(-100);
-  const cursorY = useMotionValue(-100);
-  const springConfig = { damping: 25, stiffness: 300, mass: 0.5 };
-  const cursorXSpring = useSpring(cursorX, springConfig);
-  const cursorYSpring = useSpring(cursorY, springConfig);
-  const [isHovered, setIsHovered] = useState(false);
+  const navRef = useRef(null);
+  const toggleBtnRef = useRef(null);
+  const copyTimerRef = useRef(0);
 
-  // Section observer for nav active state
+  // Sync desktop vs mobile nav breakpoint (and close drawer when expanding)
   useEffect(() => {
-    const sectionIds = ['hero', 'projects', 'skills', 'education', 'experience', 'certifications', 'contact'];
-    const observers = [];
-
-    sectionIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) setActiveSection(id);
-        },
-        { threshold: 0.3, rootMargin: '-80px 0px -40% 0px' }
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-
-    return () => observers.forEach(obs => obs.disconnect());
+    const mq = window.matchMedia('(min-width: 901px)');
+    const onChange = (e) => {
+      setIsDesktopNav(e.matches);
+      if (e.matches) setMobileNavOpen(false);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Cursor tracking
+  // Close mobile nav on Escape or outside click/tap
   useEffect(() => {
-    const moveCursor = (e) => {
-      cursorX.set(e.clientX - 16);
-      cursorY.set(e.clientY - 16);
-      const dot = document.querySelector('.magnetic-cursor-dot');
-      if (dot) dot.style.transform = `translate(${e.clientX - 3}px, ${e.clientY - 3}px)`;
+    if (!mobileNavOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileNavOpen(false);
+        toggleBtnRef.current?.focus();
+      }
     };
-    window.addEventListener('mousemove', moveCursor);
-    return () => window.removeEventListener('mousemove', moveCursor);
-  }, [cursorX, cursorY]);
+    const onPointerDown = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [mobileNavOpen]);
 
-  const scrollToSection = (id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { offset: -80, duration: 1.2, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
-    } else {
-      el.scrollIntoView({ behavior: 'smooth' });
+  // Single IntersectionObserver using threshold: 0 + narrow band (works on ALL section heights!)
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        }
+      },
+      { threshold: 0, rootMargin: '-38% 0px -55% 0px' }
+    );
+
+    SECTION_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+
+    // Edge guard: highlight top/bottom sections reliably
+    const onScroll = () => {
+      if (window.scrollY < 40) {
+        setActiveSection('hero');
+      } else if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+        setActiveSection('contact');
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
+  useEffect(() => () => clearTimeout(copyTimerRef.current), []);
+
+  const handleNavClick = useCallback((e, id) => {
+    e.preventDefault();
+    setActiveSection(id);
+    setMobileNavOpen(false);
+    scrollToSection(id);
+  }, []);
+
+  const handleCopy = useCallback(async (item) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(item.value);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = item.value;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedId(item.id);
+      setToast(`Copied ${item.detail.toLowerCase()}: ${item.value}`);
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedId(null);
+        setToast('');
+      }, 2400);
+    } catch {
+      setToast(`Could not copy automatically — please select ${item.value}`);
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setToast(''), 2800);
     }
-  };
+  }, []);
 
-  const navItems = [
-    { id: 'hero', label: 'Home' },
-    { id: 'projects', label: 'Projects' },
-    { id: 'skills', label: 'Skills' },
-    { id: 'education', label: 'Education' },
-    { id: 'experience', label: 'Experience' },
-    { id: 'certifications', label: 'Certs' },
-    { id: 'contact', label: 'Contact' },
-  ];
+  const filteredProjects =
+    selectedCategory === 'All'
+      ? projects
+      : projects.filter((p) => p.category === selectedCategory);
 
   return (
-    <div className="overlay-wrapper">
-      {/* Custom Cursor */}
-      <motion.div
-        className="magnetic-cursor"
-        style={{ x: cursorXSpring, y: cursorYSpring }}
-        animate={{
-          scale: isHovered ? 2.2 : 1,
-          backgroundColor: isHovered ? 'rgba(14, 165, 233, 0.15)' : 'rgba(14, 165, 233, 0.06)',
-          borderColor: isHovered ? 'rgba(14, 165, 233, 0.5)' : 'rgba(14, 165, 233, 0.3)'
-        }}
-      />
-      <div className="magnetic-cursor-dot" />
+    <>
+      <MagneticHalo />
 
-      {/* ═══════════ NAVIGATION ═══════════ */}
-      <nav className={`expert-nav ${mobileNavOpen ? 'nav-open' : ''}`} onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}>
-        <a href="#hero" className="nav-logo" onClick={(e) => { e.preventDefault(); scrollToSection('hero'); }}>
-          {profile.name}
-        </a>
-        <button
-          className="nav-toggle"
-          onClick={() => setMobileNavOpen(prev => !prev)}
-          aria-label="Toggle navigation"
+      <a href="#main-content" className="skip-link" onClick={(e) => handleNavClick(e, 'hero')}>
+        Skip to main content
+      </a>
+
+      {/* ═══════════ HEADER & NAVIGATION ═══════════ */}
+      <header className="site-header">
+        <LayoutGroup id="primary-nav">
+          <nav
+            ref={navRef}
+            className={`expert-nav ${mobileNavOpen ? 'nav-open' : ''}`}
+            aria-label="Primary navigation"
+          >
+            <a
+              href="#hero"
+              className="nav-logo"
+              onClick={(e) => handleNavClick(e, 'hero')}
+            >
+              {profile.name}
+            </a>
+
+            <button
+              ref={toggleBtnRef}
+              type="button"
+              className="nav-toggle"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-controls="primary-nav-menu"
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            >
+              <span className={`hamburger ${mobileNavOpen ? 'open' : ''}`} aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            </button>
+
+            <div id="primary-nav-menu" className={`nav-collapse ${mobileNavOpen ? 'show' : ''}`}>
+              <div className="nav-pill">
+                {NAV_ITEMS.map((item) => {
+                  const isActive = activeSection === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      onClick={(e) => handleNavClick(e, item.id)}
+                      aria-current={isActive ? 'location' : undefined}
+                      className={`nav-item ${isActive ? 'active' : ''}`}
+                    >
+                      {isActive && isDesktopNav && (
+                        <motion.span
+                          layoutId="nav-pill-bg"
+                          className="nav-pill-bg"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {isActive && !isDesktopNav && <span className="nav-pill-bg" aria-hidden="true" />}
+                      <span className="nav-label">{item.label}</span>
+                    </a>
+                  );
+                })}
+              </div>
+
+              <div className="nav-right">
+                <a
+                  href={contact.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="nav-ext-link"
+                >
+                  GitHub <IconExternal width={13} height={13} />
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
+              </div>
+            </div>
+          </nav>
+        </LayoutGroup>
+      </header>
+
+      {/* ═══════════ MAIN CONTENT ═══════════ */}
+      <main id="main-content" className="overlay-wrapper">
+        {/* ═══════════ HERO ═══════════ */}
+        <motion.section
+          id="hero"
+          aria-labelledby="hero-heading"
+          className="hero-section"
+          initial="hidden"
+          animate="visible"
+          variants={stagger}
         >
-          <span className={`hamburger ${mobileNavOpen ? 'open' : ''}`}>
-            <span /><span /><span />
-          </span>
-        </button>
-        <div className={`nav-collapse ${mobileNavOpen ? 'show' : ''}`}>
-          <div className="nav-pill">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => { scrollToSection(item.id); setMobileNavOpen(false); }}
-                className={`nav-item ${activeSection === item.id ? 'active' : ''}`}
-              >
-                {activeSection === item.id && (
-                  <motion.div layoutId="nav-pill-bg" className="nav-pill-bg" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />
+          <div className="hero-grid">
+            <div className="hero-content">
+              <motion.div variants={fadeUp} className="hero-eyebrow">{profile.title}</motion.div>
+              <motion.h1 id="hero-heading" variants={fadeUp} className="hero-name">
+                {profile.firstName}
+                <br />
+                <span className="hero-gradient">{profile.lastName}</span>
+              </motion.h1>
+              <motion.p variants={fadeUp} className="hero-tagline">{profile.tagline}</motion.p>
+              <motion.p variants={fadeUp} className="hero-meta">
+                <span>{profile.location}</span>
+                <span aria-hidden="true">·</span>
+                <span>{profile.availability}</span>
+              </motion.p>
+              <motion.div variants={fadeUp} className="hero-cta">
+                <a
+                  href="#projects"
+                  className="btn-primary"
+                  onClick={(e) => handleNavClick(e, 'projects')}
+                >
+                  Explore Projects <IconArrowRight width={16} height={16} />
+                </a>
+                <a
+                  href={contact.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-outline"
+                >
+                  <IconGitHub width={16} height={16} /> GitHub
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
+                <a
+                  href={contact.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-outline"
+                >
+                  <IconLinkedIn width={16} height={16} /> LinkedIn
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
+                {profile.resumeUrl && (
+                  <a
+                    href={profile.resumeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-outline"
+                  >
+                    Resume <IconExternal width={15} height={15} />
+                  </a>
                 )}
-                <span className="nav-label">{item.label}</span>
-              </button>
+              </motion.div>
+              <motion.div variants={fadeUp} className="scroll-indicator" aria-hidden="true">
+                <div className="scroll-indicator-line" />
+                <span>Scroll to explore</span>
+              </motion.div>
+            </div>
+
+            {profile.photo && (
+              <motion.div variants={fadeUp} className="hero-portrait-wrap">
+                <div className="hero-portrait-frame">
+                  <img
+                    src={profile.photo}
+                    alt={profile.photoAlt || profile.name}
+                    width={340}
+                    height={340}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="hero-portrait-img"
+                  />
+                </div>
+              </motion.div>
+            )}
+          </div>
+        </motion.section>
+
+        {/* ═══════════ PROJECTS ═══════════ */}
+        <AnimatedSection id="projects" headingId="projects-heading">
+          <SectionHeader label="Featured Work" title="Projects" id="projects-heading" />
+
+          <motion.div variants={fadeUp} className="filter-bar" role="group" aria-label="Filter projects by category">
+            {projectCategories.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedCategory(category)}
+                  className={`filter-chip ${active ? 'active' : ''}`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </motion.div>
+
+          <div className="projects-grid">
+            {filteredProjects.map((proj) => (
+              <motion.article
+                key={proj.id}
+                layout="position"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                className="project-card glass-panel"
+                style={{ '--proj-color': proj.color, '--proj-rgb': proj.rgb, '--proj-gradient': proj.gradient }}
+              >
+                {proj.image && (
+                  <button
+                    type="button"
+                    className="proj-thumb-btn"
+                    onClick={() => setActiveProject(proj)}
+                    aria-label={`Open ${proj.title} preview and case study`}
+                  >
+                    <img
+                      src={proj.image}
+                      alt={proj.imageAlt || `${proj.title} screenshot`}
+                      width={1200}
+                      height={655}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </button>
+                )}
+
+                <div className="proj-header">
+                  <div className="proj-dot" aria-hidden="true" />
+                  <div className="proj-heading-group">
+                    <h3 className="proj-title">
+                      <button
+                        type="button"
+                        className="proj-title-btn"
+                        onClick={() => setActiveProject(proj)}
+                      >
+                        {proj.title}
+                      </button>
+                    </h3>
+                    <div className="proj-subtitle">{proj.subtitle}</div>
+                  </div>
+                </div>
+
+                <div className="proj-meta">
+                  <span className="proj-date">{proj.category} · {proj.date}</span>
+                  <a
+                    href={proj.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="proj-github"
+                    aria-label={`${proj.linkLabel} for ${proj.title} on GitHub (opens in new tab)`}
+                  >
+                    <IconExternal width={13} height={13} />
+                    <span>{proj.isProfileFallback ? 'GitHub' : 'Repo'}</span>
+                  </a>
+                </div>
+
+                <p className="proj-desc">{proj.description}</p>
+
+                <ul className="proj-highlights">
+                  {proj.highlights.map((h) => (
+                    <li key={h}>
+                      <span className="hl-dot" aria-hidden="true" />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="proj-stack">
+                  {proj.tech.map((t) => (
+                    <span key={t} className="proj-chip">{t}</span>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="proj-details-btn"
+                  onClick={() => setActiveProject(proj)}
+                >
+                  View details <IconArrowRight width={14} height={14} />
+                </button>
+              </motion.article>
             ))}
           </div>
-          <div className="nav-right">
-            <a href={contact.github} target="_blank" rel="noreferrer">GitHub ↗</a>
+        </AnimatedSection>
+
+        <div className="section-divider" aria-hidden="true" />
+
+        {/* ═══════════ SKILLS ═══════════ */}
+        <AnimatedSection id="skills" headingId="skills-heading">
+          <SectionHeader label="Technical Arsenal" title="Skills" id="skills-heading" />
+          <div className="skills-mosaic">
+            {skillCategories.map((cat, i) => (
+              <SkillBentoCard key={cat.category} cat={cat} index={i} />
+            ))}
           </div>
-        </div>
-      </nav>
+        </AnimatedSection>
 
-      {/* ═══════════ HERO ═══════════ */}
-      <motion.section
-        id="hero"
-        className="hero-section"
-        initial="hidden"
-        animate="visible"
-        variants={stagger}
-      >
-        <motion.div variants={fadeLeft} className="hero-eyebrow">{profile.title}</motion.div>
-        <motion.h1 variants={fadeLeft} className="hero-name">
-          {profile.name.split(' ')[0]}<br />
-          <span className="hero-gradient">{profile.name.split(' ')[1]}</span>
-        </motion.h1>
-        <motion.p variants={fadeUp} className="hero-tagline">{profile.tagline}</motion.p>
-        <motion.div
-          variants={fadeUp}
-          className="hero-cta"
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          <a href={contact.github} target="_blank" rel="noreferrer" className="btn-primary">View GitHub</a>
-          <a href={contact.linkedin} target="_blank" rel="noreferrer" className="btn-outline">LinkedIn →</a>
-        </motion.div>
-        <motion.div variants={fadeUp} className="scroll-indicator">
-          <div className="scroll-indicator-line" />
-          <span>Scroll to explore</span>
-        </motion.div>
-      </motion.section>
+        <div className="section-divider" aria-hidden="true" />
 
-      {/* ═══════════ PROJECTS ═══════════ */}
-      <AnimatedSection id="projects">
-        <SectionHeader label="Featured Work" title="Projects" />
-        <motion.div className="projects-grid" variants={stagger}>
-          {projects.map((proj, i) => (
-            <motion.div
-              key={proj.id}
-              className="project-card glass-panel"
-              variants={fadeUp}
-              style={{ '--proj-color': proj.color, '--proj-gradient': proj.gradient }}
-              onMouseEnter={() => setIsHovered(true)}
-              onMouseLeave={() => setIsHovered(false)}
-            >
-              <div className="proj-header">
-                <div className="proj-dot" style={{ background: proj.color }} />
-                <div>
-                  <div className="proj-title">{proj.title}</div>
-                  <div className="proj-subtitle">{proj.subtitle}</div>
+        {/* ═══════════ EDUCATION ═══════════ */}
+        <AnimatedSection id="education" headingId="education-heading">
+          <SectionHeader label="Academic Journey" title="Education" id="education-heading" />
+          <div className="timeline-grid">
+            {education.map((edu) => (
+              <motion.article key={edu.id} className="timeline-card glass-panel" variants={fadeUp}>
+                <div className="tl-icon-wrap" aria-hidden="true">
+                  {renderIcon(edu.icon, { width: 22, height: 22 })}
                 </div>
-              </div>
-              <div className="proj-meta">
-                <span className="proj-date">{proj.date}</span>
-                <a href={proj.link} target="_blank" rel="noreferrer" className="proj-github" style={{ '--proj-color': proj.color }}>↗ GitHub</a>
-              </div>
-              <p className="proj-desc">{proj.description}</p>
-              <ul className="proj-highlights">
-                {proj.highlights.map((h, hi) => (
-                  <li key={hi}>
-                    <span className="hl-dot" style={{ background: proj.color }} />
-                    <span>{h}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="proj-stack">
-                {proj.tech.map((t) => (
-                  <span key={t} className="proj-chip" style={{ '--proj-color': proj.color }}>{t}</span>
-                ))}
-              </div>
-            </motion.div>
-          ))}
-        </motion.div>
-      </AnimatedSection>
+                <div className="tl-year">{edu.duration}</div>
+                <h3 className="tl-degree">{edu.degree}</h3>
+                <div className="tl-institution">{edu.institution}</div>
+                <div className="tl-location">{edu.location}</div>
+                {edu.score && <div className="tl-score">{edu.score}</div>}
+              </motion.article>
+            ))}
+          </div>
+        </AnimatedSection>
 
-      <div className="section-divider" />
+        <div className="section-divider" aria-hidden="true" />
 
-      {/* ═══════════ SKILLS ═══════════ */}
-      <AnimatedSection id="skills">
-        <SectionHeader label="Technical Arsenal" title="Skills" />
-        <div className="skills-mosaic">
-          {skillCategories.map((cat, i) => (
-            <SkillBentoCard key={cat.category} cat={cat} i={i} />
-          ))}
-        </div>
-      </AnimatedSection>
-
-      <div className="section-divider" />
-
-      {/* ═══════════ EDUCATION ═══════════ */}
-      <AnimatedSection id="education">
-        <SectionHeader label="Academic Journey" title="Education" />
-        <motion.div className="timeline-grid" variants={stagger}>
-          {education.map((edu) => (
-            <motion.div
-              key={edu.id}
-              className="timeline-card glass-panel"
-              variants={fadeUp}
-              onMouseEnter={() => setIsHovered(true)}
-              onMouseLeave={() => setIsHovered(false)}
-            >
-              <div className="tl-icon-wrap">{edu.icon}</div>
-              <div className="tl-year">{edu.duration}</div>
-              <h3 className="tl-degree">{edu.degree}</h3>
-              <div className="tl-institution">{edu.institution}</div>
-              <div className="tl-location">{edu.location}</div>
-              {edu.score && <div className="tl-score">{edu.score}</div>}
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* Achievements sub-section */}
-        <div style={{ marginTop: 'clamp(48px, 8vh, 80px)' }}>
-          <SectionHeader label="Key Highlights" title="Milestones" />
-          <motion.div className="achievements-grid" variants={stagger}>
+        {/* ═══════════ MILESTONES ═══════════ */}
+        <AnimatedSection id="milestones" headingId="milestones-heading">
+          <SectionHeader label="Key Highlights" title="Milestones" id="milestones-heading" />
+          <div className="achievements-grid">
             {achievements.map((ach) => (
-              <motion.div
+              <motion.article
                 key={ach.id}
                 className="ach-card glass-panel"
+                style={{ '--ach-color': ach.color }}
                 variants={fadeUp}
-                onMouseEnter={() => setIsHovered(true)}
-                onMouseLeave={() => setIsHovered(false)}
               >
                 <div className="ach-top">
-                  <span className="ach-emoji">{ach.icon}</span>
+                  <span className="ach-icon-wrap" aria-hidden="true">
+                    <IconAward width={24} height={24} />
+                  </span>
                   <div className="ach-text">
-                    <span className="ach-metric">{ach.metric}</span>
+                    <h3 className="ach-metric">{ach.metric}</h3>
                     <span className="ach-label">{ach.label}</span>
                   </div>
                 </div>
                 <p className="ach-desc">{ach.description}</p>
-              </motion.div>
+              </motion.article>
             ))}
-          </motion.div>
-        </div>
-      </AnimatedSection>
+          </div>
+        </AnimatedSection>
 
-      <div className="section-divider" />
+        <div className="section-divider" aria-hidden="true" />
 
-      {/* ═══════════ EXPERIENCE ═══════════ */}
-      <AnimatedSection id="experience">
-        <SectionHeader label="Professional Journey" title="Experience" />
-        <motion.div className="experience-grid" variants={stagger}>
-          {experience.map((exp) => (
-            <motion.div
-              key={exp.id}
-              className="exp-card glass-panel"
-              variants={fadeUp}
-              onMouseEnter={() => setIsHovered(true)}
-              onMouseLeave={() => setIsHovered(false)}
-            >
-              <div className="exp-icon-wrap">
-                <span className="exp-emoji">{exp.icon}</span>
-                <span className="lead-date">{exp.duration}</span>
-              </div>
-              <h3 className="lead-role">{exp.role}</h3>
-              <div className="lead-org">{exp.company}</div>
-              <p className="lead-desc">{exp.description}</p>
-              <ul className="lead-highlights">
-                {exp.highlights.map((h, hi) => (
-                  <li key={hi}>{h}</li>
-                ))}
-              </ul>
-            </motion.div>
-          ))}
-        </motion.div>
-      </AnimatedSection>
+        {/* ═══════════ EXPERIENCE ═══════════ */}
+        <AnimatedSection id="experience" headingId="experience-heading">
+          <SectionHeader label="Professional Journey" title="Experience" id="experience-heading" />
+          <div className="experience-grid">
+            {experience.map((exp) => (
+              <motion.article key={exp.id} className="exp-card glass-panel" variants={fadeUp}>
+                <div className="exp-icon-wrap">
+                  <span className="exp-icon-badge" aria-hidden="true">
+                    {renderIcon(exp.icon, { width: 20, height: 20 })}
+                  </span>
+                  <span className="lead-date">{exp.duration}</span>
+                </div>
+                <h3 className="lead-role">{exp.role}</h3>
+                <div className="lead-org">{exp.company}</div>
+                <p className="lead-desc">{exp.description}</p>
+                <ul className="lead-highlights">
+                  {exp.highlights.map((h) => (
+                    <li key={h}>{h}</li>
+                  ))}
+                </ul>
+              </motion.article>
+            ))}
+          </div>
+        </AnimatedSection>
 
-      <div className="section-divider" />
+        <div className="section-divider" aria-hidden="true" />
 
-      {/* ═══════════ CERTIFICATIONS ═══════════ */}
-      <AnimatedSection id="certifications">
-        <SectionHeader label="Licenses & Credentials" title="Certifications" />
-        <motion.div className="cert-grid" variants={stagger}>
-          {certifications.map((cert) => (
-            <motion.div
-              key={cert.id}
-              className="cert-card glass-panel"
-              variants={fadeUp}
-              onMouseEnter={() => setIsHovered(true)}
-              onMouseLeave={() => setIsHovered(false)}
-            >
-              <span className="cert-icon">{cert.icon}</span>
-              <h3 className="cert-title">{cert.title}</h3>
-              <div className="cert-issuer">{cert.issuer}</div>
-              <div className="cert-date">{cert.date}</div>
-            </motion.div>
-          ))}
-        </motion.div>
-      </AnimatedSection>
-
-      <div className="section-divider" />
-
-      {/* ═══════════ CONTACT ═══════════ */}
-      <AnimatedSection id="contact" className="contact-section">
-        <motion.div
-          className="contact-card glass-panel"
-          variants={fadeUp}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          <motion.span variants={fadeUp} className="section-label" style={{ marginBottom: 12 }}>Get In Touch</motion.span>
-          <motion.h2 variants={fadeUp} className="section-title" style={{ marginBottom: 16 }}>Let's Connect</motion.h2>
-          <motion.p variants={fadeUp} className="contact-sub">
-            Open to internships, full-time opportunities, and conversations about technology.
-          </motion.p>
-          <motion.div className="contact-links" variants={stagger}>
-            {[
-              { href: `mailto:${contact.email}`, icon: '✉️', main: contact.email, detail: 'Primary email' },
-              { href: `mailto:${contact.collegeEmail}`, icon: '🏫', main: contact.collegeEmail, detail: 'College email' },
-              { href: `tel:${contact.phone.replace(/\s+/g, '')}`, icon: '📞', main: contact.phone, detail: 'Phone' },
-              { href: contact.linkedin, icon: '💼', main: 'LinkedIn Profile', detail: 'Connect professionally', ext: true },
-              { href: contact.github, icon: '🐙', main: 'GitHub', detail: 'Projects & code', ext: true },
-            ].map((c, i) => (
-              <motion.a
-                key={i}
-                href={c.href}
-                target={c.ext ? '_blank' : undefined}
-                rel={c.ext ? 'noreferrer' : undefined}
-                className="c-link"
+        {/* ═══════════ CERTIFICATIONS ═══════════ */}
+        <AnimatedSection id="certifications" headingId="certifications-heading">
+          <SectionHeader label="Licenses & Credentials" title="Certifications" id="certifications-heading" />
+          <div className="cert-grid">
+            {certifications.map((cert) => (
+              <motion.article
+                key={cert.id}
+                className="cert-card glass-panel"
+                style={{ '--cert-color': cert.color }}
                 variants={fadeUp}
               >
-                <span className="c-icon">{c.icon}</span>
-                <div className="c-body">
-                  <span className="c-main">{c.main}</span>
-                  <span className="c-detail">{c.detail}</span>
-                </div>
-              </motion.a>
+                <span className="cert-icon-wrap" aria-hidden="true">
+                  <IconAward width={24} height={24} />
+                </span>
+                <h3 className="cert-title">{cert.title}</h3>
+                <div className="cert-issuer">{cert.issuer}</div>
+                {cert.note && <p className="cert-note">{cert.note}</p>}
+                <div className="cert-date">{cert.date}</div>
+                {cert.link && (
+                  <a
+                    href={cert.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cert-verify-link"
+                  >
+                    Verify credential <IconExternal width={13} height={13} />
+                    <span className="sr-only"> (opens in new tab)</span>
+                  </a>
+                )}
+              </motion.article>
             ))}
-          </motion.div>
-        </motion.div>
-      </AnimatedSection>
+          </div>
+        </AnimatedSection>
 
-      {/* Footer */}
+        <div className="section-divider" aria-hidden="true" />
+
+        {/* ═══════════ CONTACT ═══════════ */}
+        <AnimatedSection id="contact" headingId="contact-heading" className="contact-section">
+          <motion.div className="contact-card glass-panel" variants={fadeUp}>
+            <span className="section-label">Get In Touch</span>
+            <h2 id="contact-heading" className="section-title contact-title">Let's Connect</h2>
+            <p className="contact-sub">
+              {profile.location} · {profile.availability}. Reach out for internships, full-time roles, or technical collaborations.
+            </p>
+            <div className="contact-links">
+              {CONTACT_ITEMS.map((c) => {
+                const isCopied = copiedId === c.id;
+                return (
+                  <div key={c.id} className="c-row">
+                    <a
+                      href={c.href}
+                      target={c.ext ? '_blank' : undefined}
+                      rel={c.ext ? 'noopener noreferrer' : undefined}
+                      className="c-link"
+                    >
+                      <span className="c-icon" aria-hidden="true">
+                        {renderIcon(c.icon, { width: 19, height: 19 })}
+                      </span>
+                      <div className="c-body">
+                        <span className="c-main">{c.main}</span>
+                        <span className="c-detail">
+                          {c.detail}
+                          {c.ext && <span className="sr-only"> (opens in new tab)</span>}
+                        </span>
+                      </div>
+                      {c.ext && (
+                        <span className="c-ext-icon" aria-hidden="true">
+                          <IconExternal width={15} height={15} />
+                        </span>
+                      )}
+                    </a>
+                    {c.copyable && (
+                      <button
+                        type="button"
+                        className={`c-copy-btn ${isCopied ? 'copied' : ''}`}
+                        onClick={() => handleCopy(c)}
+                        aria-label={`Copy ${c.detail}: ${c.value}`}
+                      >
+                        {isCopied ? <IconCheck width={16} height={16} /> : <IconCopy width={16} height={16} />}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        </AnimatedSection>
+      </main>
+
+      {/* ═══════════ FOOTER (outside <main> for valid contentinfo landmark) ═══════════ */}
       <footer className="portfolio-footer">
-        <p>© {new Date().getFullYear()} {profile.name}. Built with React & Three.js.</p>
+        <div className="footer-inner">
+          <p className="footer-copy">
+            © {CURRENT_YEAR} {profile.name}. Built with React, Vite & Framer Motion.
+          </p>
+          <div className="footer-actions">
+            <a href="#projects" onClick={(e) => handleNavClick(e, 'projects')}>Projects</a>
+            <a href={contact.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href={contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <button
+              type="button"
+              className="back-to-top"
+              onClick={(e) => handleNavClick(e, 'hero')}
+              aria-label="Back to top"
+            >
+              <IconArrowUp width={15} height={15} />
+              <span>Top</span>
+            </button>
+          </div>
+        </div>
       </footer>
-    </div>
+
+      {/* ═══════════ PROJECT DETAILS MODAL ═══════════ */}
+      <ProjectModal project={activeProject} onClose={() => setActiveProject(null)} />
+
+      {/* ═══════════ LIVE TOAST REGION ═══════════ */}
+      <div className="toast-region" role="status" aria-live="polite" aria-atomic="true">
+        {toast && <div className="toast-pill">{toast}</div>}
+      </div>
+    </>
   );
 };
