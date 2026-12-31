@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { IconClose, IconExternal } from './Icons';
+import { IconClose, IconExternal, IconGamepad } from './Icons';
 
 export const ProjectModal = ({ project, onClose }) => {
   const closeBtnRef = useRef(null);
@@ -120,6 +120,19 @@ export const ProjectModal = ({ project, onClose }) => {
             </div>
 
             <div className="modal-actions">
+              {project.liveUrl && (
+                <a
+                  href={project.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-play btn-sm"
+                  aria-label={`${project.liveLabel || 'Open live demo'} for ${project.title} (opens in new tab)`}
+                >
+                  <IconGamepad width={16} height={16} />
+                  {project.liveLabel || 'Play Live'}
+                  <IconExternal width={14} height={14} />
+                </a>
+              )}
               <a
                 href={project.link}
                 target="_blank"

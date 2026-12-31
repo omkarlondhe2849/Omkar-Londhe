@@ -100,6 +100,7 @@ const CONTACT_ITEMS = [
 
 const SECTION_IDS = NAV_ITEMS.map((n) => n.id);
 const CURRENT_YEAR = new Date().getFullYear();
+const VERTEX_PROJECT = projects.find((p) => p.id === 'project-4');
 
 const ICON_MAP = {
   award: IconAward,
@@ -496,6 +497,18 @@ export const Overlay = () => {
                 >
                   Explore Projects <IconArrowRight width={16} height={16} />
                 </a>
+                {VERTEX_PROJECT?.liveUrl && (
+                  <a
+                    href={VERTEX_PROJECT.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-play"
+                    aria-label="Play Vertex platformer game in browser (opens in new tab)"
+                  >
+                    <IconGamepad width={17} height={17} /> Play Vertex
+                    <IconExternal width={14} height={14} />
+                  </a>
+                )}
                 <a
                   href={contact.github}
                   target="_blank"
@@ -618,16 +631,30 @@ export const Overlay = () => {
 
                 <div className="proj-meta">
                   <span className="proj-date">{proj.category} · {proj.date}</span>
-                  <a
-                    href={proj.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="proj-github"
-                    aria-label={`${proj.linkLabel} for ${proj.title} on GitHub (opens in new tab)`}
-                  >
-                    <IconExternal width={13} height={13} />
-                    <span>{proj.isProfileFallback ? 'GitHub' : 'Repo'}</span>
-                  </a>
+                  <div className="proj-meta-links">
+                    {proj.liveUrl && (
+                      <a
+                        href={proj.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="proj-live"
+                        aria-label={`${proj.liveLabel || 'Play live'} — ${proj.title} (opens in new tab)`}
+                      >
+                        <IconGamepad width={13} height={13} />
+                        <span>{proj.liveLabel || 'Live Demo'}</span>
+                      </a>
+                    )}
+                    <a
+                      href={proj.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="proj-github"
+                      aria-label={`${proj.linkLabel} for ${proj.title} on GitHub (opens in new tab)`}
+                    >
+                      <IconExternal width={13} height={13} />
+                      <span>{proj.isProfileFallback ? 'GitHub' : 'Repo'}</span>
+                    </a>
+                  </div>
                 </div>
 
                 <p className="proj-desc">{proj.description}</p>

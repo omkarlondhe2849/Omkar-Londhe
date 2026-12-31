@@ -173,6 +173,8 @@ export const projects = [
     link: 'https://github.com/omkarlondhe2849',
     linkLabel: 'GitHub Profile',
     isProfileFallback: true,
+    liveUrl: 'https://omkarlondhe2849.github.io/Vertex_Platform/',
+    liveLabel: 'Play Vertex',
     color: '#047857',
     rgb: '4, 120, 87',
     gradient: 'linear-gradient(135deg, #047857, #059669)',
